@@ -127,7 +127,7 @@
                 </div>
             </div>
             <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 shadow-sm flex flex-col justify-between">
-                <span class="text-sm font-medium text-slate-300">ปัญหา Scrap สูงสุด</span>
+                <span class="text-sm font-medium text-slate-300">TOP 3 ปัญหา Scrap สูงสุด</span>
                 <div class="flex items-baseline justify-between mt-2">
                     <h3 id="kpiMaxDept" class="text-base font-bold text-indigo-700 truncate">-</h3>
                     <span class="text-xs text-slate-300">สูงสุด</span>
@@ -146,6 +146,7 @@
             <button data-t="1">📊 ผลิต & ของเสียรายวัน (<span class="rngTxt">02/11/2026 - 30/11/2026</span>)</button>
             <button data-t="2">📉 Pareto TOP 10 + ปัญหาอื่นๆ</button>
             <button data-t="3">🌗 สัดส่วน Scrap แยกตามกะ / สรุปตามผู้รับผิดชอบ-แผนก</button>
+            <button data-t="4">🏆 TOP 3 ปัญหา รายวัน / รายกะ</button>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -179,6 +180,14 @@
                 <h3 class="font-bold text-slate-100 text-base">⚖️ เปรียบเทียบปัญหาหลัก แยกตามกะ (Day Shift vs Night Shift)</h3>
                 <p class="text-sm text-slate-400 mb-3">TOP 8 ปัญหาที่พบมากที่สุด — คลิกแท่งเพื่อดูรายละเอียดของปัญหาและกะนั้น</p>
                 <div class="relative min-h-[400px]"><canvas id="defectDeptChart"></canvas></div>
+            </div>
+
+            <div data-pg="4" class="hidden lg:col-span-2 bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-sm">
+                <h3 class="font-bold text-slate-100 text-base">🏆 TOP 3 ปัญหา Scrap สูงสุด</h3>
+                <p class="text-sm text-slate-400 mb-4">สรุปตามช่วงวันที่ที่เลือก แยกยอดรวม / Day Shift / Night Shift และรายละเอียดรายวัน (คลิกแถวเพื่อดูเฉพาะวันนั้น)</p>
+                <div id="top3Summary" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6"></div>
+                <h4 class="font-bold text-slate-100 mb-2">📅 TOP 3 รายวัน แยกตามกะ</h4>
+                <div class="overflow-auto max-h-[560px] rounded-xl border border-slate-800"><div id="top3Daily"></div></div>
             </div>
         </div>
 
@@ -324,7 +333,7 @@ Chart.register({id:'valLabels',afterDatasetsDraw(c){const x=c.ctx;x.save();x.fon
  c.data.datasets.forEach((ds,i)=>{if(!ds.lbl&&!ds.pie)return;c.getDatasetMeta(i).data.forEach((e,j)=>{const v=ds.data[j];if(!v)return;
   if(ds.pie){const p=e.getCenterPoint();x.fillStyle='#ffffff';x.textAlign='center';x.fillText(v,p.x,p.y+4);return}
   const h=c.options.indexAxis==='y';x.fillStyle=ds.pct?'#d97706':'#1e293b';x.textAlign=h?'left':'center';
-  if(ds.pct){x.font='bold 11px Sarabun,Inter,sans-serif';const s=v+'%',w=x.measureText(s).width+8,col=ds.borderColor||'#d97706';x.fillStyle='#ffffff';x.strokeStyle=col;x.lineWidth=1;x.beginPath();x.rect(e.x-w/2,ds.below?e.y+9:e.y-23,w,15);x.fill();x.stroke();x.fillStyle=col;x.textAlign='center';x.fillText(s,e.x,ds.below?e.y+20.5:e.y-11.5);return}
+  if(ds.pct){x.font='bold 12px Sarabun,Inter,sans-serif';const s=v+'%';x.textAlign='center';x.lineJoin='round';x.lineWidth=4;x.strokeStyle='#ffffff';x.strokeText(s,e.x,e.y-9);x.fillStyle='#b45309';x.fillText(s,e.x,e.y-9);return}
   x.font='bold 13px Sarabun,Inter,sans-serif';x.fillText(v,h?e.x+4:e.x,h?e.y+3:e.y-6)})});x.restore()}});
         let masterData = generateInitialDataset();
         let prodData = PROD.map(r => ({ date: r[0], dept: r[1], shift: r[2], plan: r[3] }));
@@ -441,6 +450,23 @@ Chart.register({id:'valLabels',afterDatasetsDraw(c){const x=c.ctx;x.save();x.fon
         }
         document.getElementById('pgTabs').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) showPage(b.dataset.t); });
 
+        function top3Of(rows) {
+            const m = {}; rows.forEach(i => { m[i.defect] = (m[i.defect] || 0) + Number(i.scrap); });
+            return { tot: rows.reduce((s, i) => s + Number(i.scrap), 0), list: Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 3) };
+        }
+        function renderTop3() {
+            const scopes = [['ยอดรวม (Day + Night)', null, 'border-t-[#0f2a4d]'], ['Day Shift', 'Day', 'border-t-blue-700'], ['Night Shift', 'Night', 'border-t-blue-400']];
+            document.getElementById('top3Summary').innerHTML = scopes.map(([n, sh, bc]) => {
+                const r = top3Of(sh ? filteredData.filter(i => i.shift === sh) : filteredData);
+                return `<div class="rounded-xl border border-slate-800 border-t-4 ${bc} bg-slate-950 p-4"><div class="flex justify-between items-baseline mb-3"><h4 class="font-bold text-slate-100">${n}</h4><span class="text-sm text-slate-400">Scrap ${r.tot} ชิ้น</span></div>` +
+                    (r.list.length ? r.list.map((x, i) => `<div class="mb-3"><div class="flex justify-between gap-3 text-sm"><span><b class="text-indigo-700">${i + 1}.</b> ${x[0]}</span><span class="shrink-0"><b class="text-slate-100">${x[1]}</b> <span class="text-slate-400">(${(x[1] / r.tot * 100).toFixed(1)}%)</span></span></div><div class="h-1.5 rounded bg-slate-800 mt-1.5"><div class="h-1.5 rounded bg-blue-600" style="width:${x[1] / r.list[0][1] * 100}%"></div></div></div>`).join('') : '<div class="text-slate-500">ไม่มีข้อมูล</div>') + '</div>';
+            }).join('');
+            const WDN = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+            const cell = rows => { const r = top3Of(rows); return `<td class="p-3 align-top"><div class="text-xs text-slate-400 mb-1">Scrap ${r.tot} ชิ้น</div>` + (r.list.length ? r.list.map((x, i) => `<div class="flex justify-between gap-3 py-0.5"><span><b class="text-indigo-700">${i + 1}.</b> ${x[0]}</span><b class="text-slate-100">${x[1]}</b></div>`).join('') : '<span class="text-slate-500">–</span>') + '</td>'; };
+            const days = [...new Set(filteredData.map(i => i.date))].sort();
+            document.getElementById('top3Daily').innerHTML = '<table class="w-full text-sm text-left"><thead class="sticky top-0 bg-slate-800 text-slate-100"><tr><th class="p-3 whitespace-nowrap">วันที่</th><th class="p-3">Day Shift · TOP 3</th><th class="p-3">Night Shift · TOP 3</th><th class="p-3">รวมทั้งวัน · TOP 3</th></tr></thead><tbody>' +
+                days.map(d => { const rows = filteredData.filter(i => i.date === d), [y, m, dd] = d.split('-'); return `<tr class="border-b border-slate-800 hover:bg-slate-950 cursor-pointer" onclick="setRange('${d}','${d}')"><td class="p-3 align-top whitespace-nowrap font-semibold text-slate-100">${dd}/${m}/${y}<div class="text-xs font-normal text-slate-400">${WDN[new Date(d + 'T00:00:00Z').getUTCDay()]}</div></td>${cell(rows.filter(i => i.shift === 'Day'))}${cell(rows.filter(i => i.shift === 'Night'))}${cell(rows)}</tr>`; }).join('') + '</tbody></table>';
+        }
         function updateDashboard() {
             renderDayChips();
             // Calculate High Level Metrics
@@ -461,7 +487,7 @@ Chart.register({id:'valLabels',afterDatasetsDraw(c){const x=c.ctx;x.save();x.fon
             document.getElementById('kpiOutput').innerText = totalOutput > 0 ? totalOutput.toLocaleString() : '–';
             document.getElementById('kpiScrap').innerText = totalScrap.toLocaleString();
             document.getElementById('kpiScrapRate').innerText = totalOutput > 0 ? scrapRate + '%' : '– (ยังไม่มียอดผลิต)';
-            document.getElementById('kpiMaxDept').innerText = maxDept !== '-' ? `${maxDept} (${deptScrap[maxDept]} ชิ้น)` : '-';
+            (() => { const t3 = Object.entries(deptScrap).sort((a, b) => b[1] - a[1]).slice(0, 3); const el = document.getElementById('kpiMaxDept'); el.className = 'text-sm font-semibold text-indigo-700 space-y-0.5 w-full'; el.innerHTML = t3.length ? t3.map((x, i) => `<div class="flex justify-between gap-2"><span class="truncate">${i + 1}. ${x[0]}</span><span class="shrink-0">${x[1]}</span></div>`).join('') : '-'; })();
             document.getElementById('kpiRecords').innerText = filteredData.length;
             const fm = s => s.split('-').reverse().join('/');
             if (fS && fE) document.querySelectorAll('.rngTxt').forEach(el => el.textContent = fm(fS) + ' - ' + fm(fE));
@@ -471,6 +497,7 @@ Chart.register({id:'valLabels',afterDatasetsDraw(c){const x=c.ctx;x.save();x.fon
             renderParetoChart();
                         renderShiftChart();
             renderDefectDeptChart();
+            renderTop3();
             renderRespChart();
         }
 
@@ -631,8 +658,8 @@ Chart.register({id:'valLabels',afterDatasetsDraw(c){const x=c.ctx;x.save();x.fon
                     plugins: { tooltip: { padding: 10, titleFont: { size: 14 }, bodyFont: { size: 12 } }, legend: { position: 'bottom', labels: { color: '#1e293b', font: { size: 14, weight: '600' }, usePointStyle: true, boxWidth: 12, boxHeight: 12, padding: 20, filter: (it, d) => { const ds = d.datasets[it.datasetIndex]; return ds.data.some(v => v) && !(showNames && ds.type !== 'line'); } } } },
                     scales: {
                         x: { title: axT('วันที่ (วัน/เดือน)', '#94a3b8'), ticks: { padding: showNames ? 40 : 6, color: '#475569', font: { size: 12 } }, grid: { display: false } },
-                        y: { beginAtZero: true, max: Math.ceil(maxBar * 1.65), title: axT('จำนวน Scrap (ชิ้น)', '#94a3b8'), ticks: { color: '#475569', font: { size: 13 }, precision: 0 }, grid: { color: 'rgba(100,116,139,0.20)' } },
-                        y1: { position: 'right', min: -maxRate * 2.2, max: maxRate * 1.25, display: hasRate2, title: axT('Scrap Rate (%)', '#d97706'), grid: { drawOnChartArea: false }, ticks: { color: '#b45309', font: { size: 13 }, callback: v => v < 0 ? '' : Number(v.toFixed(1)) + '%' } }
+                        y: { beginAtZero: true, suggestedMax: Math.ceil(maxBar * 1.15), title: axT('จำนวน Scrap (ชิ้น)', '#94a3b8'), ticks: { color: '#475569', font: { size: 13 }, precision: 0 }, grid: { color: 'rgba(100,116,139,0.20)' } },
+                        y1: { position: 'right', beginAtZero: true, suggestedMax: Math.ceil(maxRate * 1.3 * 10) / 10, display: hasRate2, title: axT('Scrap Rate (%)', '#d97706'), grid: { drawOnChartArea: false }, ticks: { color: '#b45309', font: { size: 13 }, callback: v => v < 0 ? '' : Number(v.toFixed(1)) + '%' } }
                     }
                 }
             });
