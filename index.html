@@ -20,6 +20,8 @@
         .custom-scrollbar::-webkit-scrollbar-track { background: #eef1f6; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #aab4c4; border-radius: 4px; }
             #filterShift, #filterDept { min-width: 0; width: 100%; text-overflow: clip; }
+            #dayChips button, #monthChips button { white-space: nowrap; flex-shrink: 0; }
+        #dayChips::-webkit-scrollbar { height: 6px; } #dayChips::-webkit-scrollbar-thumb { background: #aab4c4; border-radius: 4px; }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-300 min-h-screen flex flex-col antialiased">
@@ -52,7 +54,8 @@
         </div>
     </header>
 
-    <section class="bg-slate-900 border-b border-slate-800 py-3 px-4">
+    <div id="stickyBar" class="md:sticky md:top-0 z-40 shadow-md bg-slate-900">
+    <section class="bg-slate-900 border-b border-slate-800 py-2 px-4">
         <div class="max-w-[1440px] mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1.6fr_2.2fr_0.9fr] gap-3 items-center">
             <div>
                 <label class="block text-sm font-medium text-slate-300 mb-1">🔍 ค้นหาละเอียด</label>
@@ -89,7 +92,7 @@
         </div>
     </section>
 
-    <section id="dayBar" class="bg-slate-900/70 border-b border-slate-800 px-4 py-2">
+    <section id="dayBar" class="bg-slate-900 border-b border-slate-800 px-4 py-2">
         <div class="max-w-[1440px] mx-auto flex flex-wrap items-center gap-2">
             <span class="text-sm font-medium text-slate-300">🗓️ เดือน:</span>
             <div id="monthChips" class="flex gap-1.5 mr-3"></div>
@@ -98,9 +101,10 @@
             <span class="text-sm font-medium text-slate-300">📆 ดูรายวัน:</span>
             <button id="dayPrev" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">◀ ก่อนหน้า</button>
             <button id="dayNext" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">ถัดไป ▶</button>
-            <div id="dayChips" class="flex flex-wrap gap-1.5"></div>
+            <div id="dayChips" class="flex gap-1.5 overflow-x-auto min-w-[260px] flex-1 pb-1"></div>
         </div>
     </section>
+    </div>
 
     <main class="max-w-[1440px] mx-auto px-4 py-6 flex-1 w-full space-y-8">
         
