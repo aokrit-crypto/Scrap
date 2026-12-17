@@ -149,7 +149,7 @@
 
         <div id="pgTabs" class="flex flex-wrap gap-2">
             <button data-t="1">📊 ผลิต & ของเสียรายวัน (<span class="rngTxt">02/11/2026 - 30/11/2026</span>)</button>
-            <button data-t="2">📉 Pareto TOP 10 + ปัญหาอื่นๆ</button>
+            <button data-t="2">📉 Pareto TOP 10</button>
             <button data-t="3">🌗 สัดส่วน Scrap แยกตามกะ / สรุปตามผู้รับผิดชอบ-แผนก</button>
             <button data-t="4">🏆 TOP 3 ปัญหา รายวัน / รายกะ</button>
             <button data-t="5">⚖️ เปรียบเทียบเดือน (พ.ย. vs ธ.ค.)</button>
@@ -174,8 +174,8 @@
             <div data-pg="2" class="hidden lg:col-span-2 bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-sm flex flex-col">
                 <div class="flex justify-between items-center mb-4">
                     <div>
-                        <h3 class="font-bold text-slate-100 text-base">📉 Pareto TOP 10 + ปัญหาอื่นๆ</h3>
-                        <p class="text-sm text-slate-300">วิเคราะห์สาเหตุปัญหา Scrap หลักเรียงจากมากไปน้อย</p>
+                        <h3 class="font-bold text-slate-100 text-base">📉 Pareto TOP 10</h3>
+                        <p class="text-sm text-slate-300">วิเคราะห์สาเหตุปัญหา Scrap หลักเรียงจากมากไปน้อย<span id="paretoNote" class="font-semibold text-slate-100"></span></p>
                     </div>
                     <span class="text-sm bg-amber-500/10 text-amber-700 border border-amber-500/20 px-2.5 py-1 rounded-lg font-medium">Top Defect Zone</span>
                 </div>
@@ -709,7 +709,7 @@ Chart.register({id:'valLabels',afterDatasetsDraw(c){const x=c.ctx;x.save();x.fon
             Object.keys(TOT).forEach(dp => { ['sd', 'sn', 'pd', 'pn'].forEach(k => G[k] += TOT[dp][k]); });
             addRow('ตู้ A Line', 'รวมทั้งหมด', G, 'bg-indigo-50 font-bold');
             document.getElementById('dailyCompare').innerHTML = '<table class="w-full text-sm text-left text-slate-200"><thead class="sticky top-0 bg-slate-800 text-slate-100"><tr><th class="p-2.5">วันที่</th><th class="p-2.5">หน่วยงาน</th><th class="p-2.5 text-right">Scrap<br>Day Shift</th><th class="p-2.5 text-right">Scrap<br>Night Shift</th><th class="p-2.5 text-right">Scrap<br>รวม</th><th class="p-2.5 text-right">ผลิต<br>Day Shift</th><th class="p-2.5 text-right">ผลิต<br>Night Shift</th><th class="p-2.5 text-right">Rate<br>Day Shift</th><th class="p-2.5 text-right">Rate<br>Night Shift</th><th class="p-2.5 text-right">Rate<br>รวม</th></tr></thead><tbody>' + cmpRows + '</tbody></table>';
-            const showNames = (ctx.canvas.parentElement.clientWidth - 140) / (labels.length * 2.4) >= 30;
+            const showNames = false;
             const namesPlugin = { id: 'barNames', afterDatasetsDraw(c) {
                 if (!showNames) return;
                 const x = c.ctx; x.save(); x.textAlign = 'center'; x.font = 'bold 12px Sarabun,sans-serif'; const base = c.chartArea.bottom + 6;
@@ -772,28 +772,32 @@ Chart.register({id:'valLabels',afterDatasetsDraw(c){const x=c.ctx;x.save();x.fon
             });
 
             const tot = totalScrap || 1;
+            const nOther = Math.max(0, sortedDefects.length - 10);
             document.getElementById('paretoTable').innerHTML = '<table class="w-full text-sm"><thead class="text-slate-300 sticky top-0 bg-slate-900"><tr><th class="text-left p-2">ปัญหา</th><th class="text-right p-2">จำนวน</th><th class="text-right p-2">%</th></tr></thead><tbody class="divide-y divide-slate-800">' +
-                labels.map((l, i) => `<tr class="${l === 'ปัญหาอื่นๆ' ? 'text-slate-400 italic' : 'text-slate-200'}"><td class="p-2">${l === 'ปัญหาอื่นๆ' ? '' : '<b class="text-indigo-700">' + (i + 1) + '.</b> '}${l}</td><td class="p-2 text-right font-semibold">${counts[i]}</td><td class="p-2 text-right">${(counts[i] / tot * 100).toFixed(1)}%</td></tr>`).join('') +
+                labels.map((l, i) => `<tr class="${l === 'ปัญหาอื่นๆ' ? 'text-slate-400 italic' : 'text-slate-200'}"><td class="p-2">${l === 'ปัญหาอื่นๆ' ? 'ปัญหาอื่นๆ (อีก ' + nOther + ' รายการ)' : '<b class="text-indigo-700">' + (i + 1) + '.</b> ' + l}</td><td class="p-2 text-right font-semibold">${counts[i]}</td><td class="p-2 text-right">${(counts[i] / tot * 100).toFixed(1)}%</td></tr>`).join('') +
                 `<tr class="font-bold text-slate-100"><td class="p-2">รวม</td><td class="p-2 text-right">${totalScrap}</td><td class="p-2 text-right">100%</td></tr></tbody></table>`;
+            const cLabels = labels.filter(l => l !== 'ปัญหาอื่นๆ'), cCounts = counts.slice(0, cLabels.length), cCum = cumulativePercentages.slice(0, cLabels.length);
+            const pn = document.getElementById('paretoNote');
+            if (pn) pn.textContent = cLabels.length ? ` · TOP ${cLabels.length} รวม ${cCum[cCum.length - 1]}% ของ Scrap ทั้งหมด${nOther ? ` (ปัญหาอื่นอีก ${nOther} รายการดูในตาราง)` : ''}` : '';
             if (paretoChartInstance) paretoChartInstance.destroy();
 
             paretoChartInstance = new Chart(ctx, {
                 type: 'bar',
                 data: {
-                    labels: labels,
+                    labels: cLabels,
                     datasets: [
                         {
                             type: 'bar',
                             label: 'จำนวน Scrap (ชิ้น)',
-                            data: counts,
-                            backgroundColor: labels.map(l => l === 'ปัญหาอื่นๆ' ? '#94a3b8' : '#2563eb'), lbl: true,
+                            data: cCounts,
+                            backgroundColor: cLabels.map(l => '#2563eb'), lbl: true,
                             borderRadius: 4,
                             yAxisID: 'y'
                         },
                         {
                             type: 'line',
                             label: '% สะสม (Cumulative %)',
-                            data: cumulativePercentages,
+                            data: cCum,
                             borderColor: '#d97706',
                             borderWidth: 2,
                             pointBackgroundColor: '#d97706',
